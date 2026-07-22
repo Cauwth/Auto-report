@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ protein_id }} — Protein Design Report</title>
+
+<!-- CSS -->
+<link rel="stylesheet" href="src/css/bootstrap.min.css">
+<link rel="stylesheet" href="src/css/font-awesome.min.css">
+<link rel="stylesheet" href="src/css/easy-responsive-tabs.css">
+<link rel="stylesheet" href="src/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="src/css/dataTables.bootstrap.min.css">
+<link rel="stylesheet" href="src/js/fancyBox/jquery.fancybox.css">
+<link rel="stylesheet" href="src/css/report.css">
+<link rel="stylesheet" href="src/css/style.css">
+</head>
+<body>
+
+
+<header id="header">
+  <div class="container">
+    <a class="logo" href="#hero">{{ protein_id }}</a>
+    <button id="mobile-nav-toggle"><i class="fa fa-bars"></i></button>
+    <nav class="nav-menu-container">
+      <ul class="nav-menu">
+        <li class="menu-active"><a href="#hero">Home</a></li>
+        <li class="menu-has-children"><a href="#summary">Summary</a>
+          <ul>
+            <li><a href="#summary">Executive Summary</a></li>
+          </ul>
+        </li>
+        <li class="menu-has-children"><a href="#structure">1. Structure</a>
+          <ul>
+            <li><a href="#structure">Domain Architecture</a></li>
+            <li><a href="#structure-3d">3D Structure</a></li>
+          </ul>
+        </li>
+        <li class="menu-has-children"><a href="#gpsite">2. GPSite</a>
+          <ul>
+            <li><a href="#gpsite-scores">Binding Scores</a></li>
+            <li><a href="#gpsite-binding-viz">Binding Visualization</a></li>
+            <li><a href="#gpsite-tsne">t-SNE Projection</a></li>
+          </ul>
+        </li>
+        <li class="menu-has-children"><a href="#mvpgnn">3. Hotspots</a>
+          <ul>
+            <li><a href="#mvpgnn-table">Top 20 Hotspots</a></li>
+            <li><a href="#mvpgnn-viz">Hotspot Visualization</a></li>
+          </ul>
+        </li>
+        <li><a href="#binder">4. Binder</a></li>
+        <li><a href="#nanobody">5. Nanobody</a></li>
+        <li><a href="#appendix">6. Appendix</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+
+<div id="mobile-nav" style="display:none;"></div>
+<div id="mobile-body-overly"></div>
+
+
+<section id="hero">
+  <h1>🧬 {{ protein_id }}</h1>
+  <p class="hero-subtitle">Protein Design Report &bull; {{ date }}</p>
+  <a href="#summary" class="btn-hero">View Report ↓</a>
+</section>
+
+<div class="container">
+
+
+<section id="summary">
+  <h2 id="summary">Executive Summary</h2>
+
+  <div class="metrics-grid">
+    <div class="metric-card highlight">
+      <div class="value">{{ length }}</div>
+      <div class="label">Residues</div>
+    </div>
+    <div class="metric-card highlight">
+      <div class="value">{{ gpsite.plddt }}</div>
+      <div class="label">pLDDT (ESMFold)</div>
+    </div>
+    <div class="metric-card highlight">
+      <div class="value">{{ "%.3f"|format(gpsite.ptm) }}</div>
+      <div class="label">pTM (ESMFold)</div>
+    </div>
+    <div class="metric-card highlight">
+      <div class="value">{{ chainsaw.ndom }}</div>
+      <div class="label">Domains (Chainsaw)</div>
+    </div>
+    <div class="metric-card">
+      <div class="value">{{ binder.total_binders }}</div>
+      <div class="label">Binders Designed</div>
+    </div>
+    <div class="metric-card">
+      <div class="value">{{ nanobody.total_binders }}</div>
+      <div class="label">Nanobodies Designed</div>
+    </div>
+    <div class="metric-card">
+      <div class="value">{{ "%.2f"|format(binder.wall_clock_h) }}<small style="font-size:0.5em;color:#94a3b8;"> h</small></div>
+      <div class="label">Binder Wall-Clock</div>
+    </div>
+    <div class="metric-card">
+      <div class="value">{{ "%.2f"|format(nanobody.wall_clock_h) }}<small style="font-size:0.5em;color:#94a3b8;"> h</small></div>
+      <div class="label">Nanobody Wall-Clock</div>
+    </div>
+  </div>
+</section>
+
+
+<section id="structure">
+  <h2 id="structure">1. Structure Overview</h2>
+
+  {% if chainsaw %}
+  <h3>1.1 Domain Architecture (Chainsaw)</h3>
+  <div class="info-box">
+    <strong>Predicted:</strong> {{ chainsaw.ndom }} domain(s) |
+    <strong>Confidence:</strong> {{ "%.3f"|format(chainsaw.confidence) }} |
+    <strong>Time:</strong> {{ "%.1f"|format(chainsaw.time_sec) }}s
+  </div>
+
+  <div class="domain-bar">
+    <div class="domain-segment"
+         style="left: {{ (chainsaw.domain.start / length * 100)|round(1) }}%;
+                width: {{ ((chainsaw.domain.end - chainsaw.domain.start + 1) / length * 100)|round(1) }}%;">
+      Domain: {{ chainsaw.domain.start }}-{{ chainsaw.domain.end }}
+      ({{ chainsaw.domain.end - chainsaw.domain.start + 1 }}aa)
+    </div>
+  </div>
+  <p style="text-align:center; font-size:0.85rem; color:#64748b;">
+    1 ═══════════════════════════════════════════════════ {{ length }} &mdash; N→C
+  </p>
+  {% endif %}
+
+  {% if has_structure_images %}
+  <h3 id="structure-3d">1.2 3D Structure</h3>
+  <div id="parentTab-structure" class="tab-container">
+    <ul class="resp-tabs-list" id="resp-tabs-list-structure">
+      <li>Front</li><li>Back</li><li>Left</li><li>Top</li>
+    </ul>
+    <div class="resp-tabs-container" id="resp-tabs-container-structure">
+      {% for dir in ['front', 'back', 'left', 'top'] %}
+      <div>
+        {% if check_image_exists('images/structure_' + dir + '.png') %}
+        <div class="figure">
+          <a href="images/structure_{{ dir }}.png" class="img-toggle" data-fancybox="structure-gallery"
+             data-caption="{{ dir|title }} view">
+            <img src="images/structure_{{ dir }}.png" alt="{{ dir|title }} view">
+          </a>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="figure caption">pLDDT B-factor coloring (blue→cyan→yellow→orange). Domain ({{ chainsaw.domain.start }}-{{ chainsaw.domain.end }}) highlighted in wheat.</p>
+  {% endif %}
+</section>
+
+
+<section id="gpsite">
+  <h2 id="gpsite">2. Functional Site Prediction (GPSite)</h2>
+
+  <div class="info-box">
+    <strong>Structure confidence (ESMFold):</strong> pLDDT = {{ gpsite.plddt }} | pTM = {{ "%.3f"|format(gpsite.ptm) }}
+  </div>
+
+  <h3 id="gpsite-scores">2.1 Binding Site Scores</h3>
+  <table class="datatable table table-striped" id="gpsite-scores-table">
+    <thead>
+      <tr><th>Rank</th><th>Binding Type</th><th>Score</th><th>Top Residues</th></tr>
+    </thead>
+    <tbody>
+    {% for bt, score in gpsite.binding_ranked %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ bt }}</strong></td>
+        <td>
+          {% if score > 0.7 %}<span class="score-high">{{ "%.3f"|format(score) }}</span>
+          {% elif score > 0.4 %}<span class="score-mid">{{ "%.3f"|format(score) }}</span>
+          {% else %}<span class="score-low">{{ "%.3f"|format(score) }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% set top_list = gpsite.top_residues.get(bt, []) %}
+          {% for r in top_list[:3] %}
+            {{ r.aa }}{{ r.position }}({{ "%.3f"|format(r.score) }}){% if not loop.last %}, {% endif %}
+          {% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if has_gpsite_images %}
+  <h3 id="gpsite-binding-viz">2.2 Binding Site Visualization</h3>
+  <p>Top predicted binding types mapped onto the 3D structure. Color gradient: gray (low) → red (high binding probability). Click images to enlarge.</p>
+  <div id="parentTab-gpsite-binding" class="tab-container">
+    <ul class="resp-tabs-list" id="resp-tabs-list-gpsite-binding">
+      {% for bt, score in gpsite.binding_ranked[:4] %}
+      <li>{{ bt }} ({{ "%.3f"|format(score) }})</li>
+      {% endfor %}
+    </ul>
+    <div class="resp-tabs-container" id="resp-tabs-container-gpsite-binding">
+      {% for bt, score in gpsite.binding_ranked[:4] %}
+      <div>
+        <div class="image-row">
+          {% for dir in ['front', 'back'] %}
+          <div class="figure">
+            <a href="images/gpsite_{{ bt }}_binding_{{ dir }}.png" class="img-toggle" data-fancybox="gpsite-gallery"
+               data-caption="{{ bt }} binding — {{ dir|title }} view">
+              <img src="images/gpsite_{{ bt }}_binding_{{ dir }}.png" alt="">
+            </a>
+            <div class="caption">{{ bt }} binding — {{ dir|title }} view</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if has_tsne_images %}
+  <h3 id="gpsite-tsne">2.3 t-SNE Projection of Binding Sites</h3>
+  <p>2D t-SNE projection of Cα coordinates, colored by per-residue binding score. Click to enlarge.</p>
+  <div id="parentTab-tsne" class="tab-container">
+    <ul class="resp-tabs-list" id="resp-tabs-list-tsne">
+      {% for bt, score in gpsite.binding_ranked[:4] %}
+      <li>{{ bt }}</li>
+      {% endfor %}
+    </ul>
+    <div class="resp-tabs-container" id="resp-tabs-container-tsne">
+      {% for bt, score in gpsite.binding_ranked[:4] %}
+      <div>
+        <div class="figure">
+          <a href="images/gpsite_{{ bt }}_tsne.png" class="img-toggle" data-fancybox="tsne-gallery"
+             data-caption="{{ bt }} binding — t-SNE projection">
+            <img src="images/gpsite_{{ bt }}_tsne.png" alt="">
+          </a>
+          <div class="caption">{{ bt }} binding — t-SNE projection</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+
+<section id="mvpgnn">
+  <h2 id="mvpgnn">3. Hotspot Residue Prediction (MVGNN)</h2>
+
+  <div class="info-box">
+    <strong>Score range:</strong> {{ "%.4f"|format(mvpgnn.min_score) }} – {{ "%.4f"|format(mvpgnn.max_score) }} |
+    <strong>Mean:</strong> {{ "%.4f"|format(mvpgnn.mean_score) }} |
+    <strong>Total scored:</strong> {{ mvpgnn.n_residues }} residues
+  </div>
+
+  <h3 id="mvpgnn-table">3.1 Top 20 Hotspot Residues</h3>
+  <table class="datatable table table-striped" id="mvpgnn-table-id">
+    <thead>
+      <tr><th>Rank</th><th>Residue</th><th>Position</th><th>Score</th></tr>
+    </thead>
+    <tbody>
+    {% for h in mvpgnn.top_20 %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ h.residue }}</strong></td>
+        <td>{{ h.position }}</td>
+        <td>
+          {% if h.score > 0.3 %}<span class="score-high">{{ "%.4f"|format(h.score) }}</span>
+          {% elif h.score > 0.2 %}<span class="score-mid">{{ "%.4f"|format(h.score) }}</span>
+          {% else %}<span class="score-low">{{ "%.4f"|format(h.score) }}</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if has_hotspot_images %}
+  <h3 id="mvpgnn-viz">3.2 Hotspot Visualization</h3>
+  <div id="parentTab-hotspot" class="tab-container">
+    <ul class="resp-tabs-list" id="resp-tabs-list-hotspot">
+      <li>Front</li><li>Back</li>
+    </ul>
+    <div class="resp-tabs-container" id="resp-tabs-container-hotspot">
+      {% for dir in ['front', 'back'] %}
+      <div>
+        <div class="figure">
+          <a href="images/hotspot_top20_{{ dir }}.png" class="img-toggle" data-fancybox="hotspot-gallery"
+             data-caption="Hotspots {{ dir }} view">
+            <img src="images/hotspot_top20_{{ dir }}.png" alt="Hotspots {{ dir }} view">
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="figure caption">Top 20 hotspot residues (yellow→red by score) shown as sticks/spheres on the protein backbone (gray).</p>
+  {% endif %}
+</section>
+
+
+<section id="binder">
+  <h2 id="binder">4. Binder Design Results</h2>
+
+  <p style="color:#64748b;margin-bottom:0.5rem;">Pipeline: PXDesign → ProteinMPNN → Side-chain Packing → Gradient Optimize → Filter. Click a row to view the complex.</p>
+
+  <div class="info-box">
+    <strong>Binder</strong> |
+    Length: <strong>80 aa</strong> |
+    Target: <strong>40–416</strong> |
+    Hotspots: <strong>F26, D27, C82</strong> |
+    Threshold: <strong>{{ binder.threshold }}</strong> |
+    Wall-clock: <strong>{{ "%.2f"|format(binder.wall_clock_h) }} h</strong> |
+    Half-binder: <strong>{{ "%.2f"|format(binder.half_binders_h) }} h</strong> |
+    GPU-h: <strong>{{ "%.2f"|format(binder.total_gpu_time_h) }} h</strong> |
+    Success: <strong>{{ binder.total_binders }}/{{ binder.n_gpus * 30 }}</strong> ({{ "%.0f"|format(binder.total_binders / (binder.n_gpus * 30) * 100) }}%)
+  </div>
+
+  <h3>4.1 GPU Summary</h3>
+  <table class="datatable table table-striped gpu-table" id="binder-gpu-table">
+    <thead>
+      <tr><th>GPU</th><th>Binders</th><th>Best iptm</th><th>Avg iptm</th><th>Avg pLDDT</th><th>Time (min)</th></tr>
+    </thead>
+    <tbody>
+    {% for g in binder_gpus %}
+      <tr>
+        <td><span class="badge-ok">GPU {{ g.id }}</span></td>
+        <td>{{ g.n_binders }}</td>
+        <td>
+          {% if g.best_iptm > 0.8 %}<span class="score-high">{{ "%.4f"|format(g.best_iptm) }}</span>
+          {% elif g.best_iptm > 0.7 %}<span class="score-mid">{{ "%.4f"|format(g.best_iptm) }}</span>
+          {% else %}<span class="score-low">{{ "%.4f"|format(g.best_iptm) }}</span>
+          {% endif %}
+        </td>
+        <td>{{ "%.4f"|format(g.avg_iptm) }}</td>
+        <td>{{ "%.3f"|format(g.avg_plddt) }}</td>
+        <td>{{ g.time_min }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>4.2 Designs &amp; Complex Structures</h3>
+  <p style="color:#64748b;margin-bottom:0.5rem;">Sorted by iptm (best first). Click a design on the left to view its complex and sequence.</p>
+
+  <div id="parentTab-binder-designs" class="tab-container VerticalTab">
+    <ul class="resp-tabs-list">
+      {% for b in binder.all_binders %}
+      <li>#{{ loop.index }} <small>[{{ b.gpu }}]</small> {{ b.id }}</li>
+      {% endfor %}
+    </ul>
+    <div class="resp-tabs-container">
+      {% for b in binder.all_binders %}
+      <div style="text-align:center;">
+        <div style="margin:0 0 0.5rem;padding:0.5rem 1rem;background:#f8fafc;border-radius:6px;font-size:15px;color:#475569;display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;justify-content:center;">
+          <span>Target: <strong style="color:#808080;">gray</strong></span>
+          <span>Binder: <strong style="color:#4a7eb5;">marine</strong></span>
+          <span style="font-weight:600;">|</span>
+          <span><strong>{{ b.id }}</strong> <small>[{{ b.gpu }}]</small></span>
+          <span>iptm=<strong>{{ "%.4f"|format(b.iptm) }}</strong></span>
+          <span>ptm=<strong>{{ "%.4f"|format(b.ptm) }}</strong></span>
+          <span>pLDDT=<strong>{{ "%.3f"|format(b.plddt_binder) }}</strong></span>
+          <span>mut=<strong>{{ b.mutations }}</strong></span>
+          <span>len=<strong>{{ b.seq_len }}</strong></span>
+        </div>
+        <div style="margin:0 0 0.75rem;font-size:13px;color:#64748b;word-break:break-all;font-family:monospace;background:#fafafa;padding:0.4rem 0.75rem;border-radius:4px;max-height:3.6em;overflow-y:auto;text-align:left;line-height:1.4;">
+          {{ b.seq }}
+        </div>
+        {% set img_name = "images/binder_" + b.gpu + "_" + b.id + ".png" %}
+        <a href="{{ img_name }}" class="img-toggle" data-fancybox="binder-gallery" data-caption="{{ b.id }} [{{ b.gpu }}] (iptm={{ '%.4f'|format(b.iptm) }})">
+          <img src="{{ img_name }}" alt="{{ b.id }}"
+               style="max-width:100%; max-height:500px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+
+<section id="nanobody">
+  <h2 id="nanobody">5. Nanobody Design Results</h2>
+
+  <p style="color:#64748b;margin-bottom:0.5rem;">Pipeline: IgGM → ProteinMPNN → Side-chain Packing → Gradient Optimize → Filter. Click a row to view the complex.</p>
+
+  <div class="info-box">
+    <strong>Nanobody</strong> |
+    Length: <strong>{{ nanobody.binder_len }} aa</strong> |
+    Target region: <strong>{{ nanobody.target }}</strong> |
+    Threshold: <strong>{{ nanobody.threshold }}</strong> |
+    Wall-clock: <strong>{{ "%.2f"|format(nanobody.wall_clock_h) }} h</strong> |
+    Half-nanobody: <strong>{{ "%.2f"|format(nanobody.half_binders_h) }} h</strong> |
+    GPU-h: <strong>{{ "%.2f"|format(nanobody.total_gpu_time_h) }} h</strong> |
+    Success: <strong>{{ nanobody.n_gpus }}/{{ nanobody.n_gpus }}</strong> GPUs passed
+  </div>
+
+  <h3>5.1 GPU Summary</h3>
+  <table class="datatable table table-striped gpu-table" id="nanobody-gpu-table">
+    <thead>
+      <tr><th>GPU</th><th>Nanobodies</th><th>Best iptm</th><th>Avg iptm</th><th>Avg pLDDT</th><th>Time (h)</th></tr>
+    </thead>
+    <tbody>
+    {% for g in nanobody_gpus %}
+      <tr>
+        <td><span class="badge-ok">GPU {{ g.id }}</span></td>
+        <td>{{ g.n_binders }}</td>
+        <td>
+          {% if g.best_iptm > 0.8 %}<span class="score-high">{{ "%.4f"|format(g.best_iptm) }}</span>
+          {% elif g.best_iptm > 0.7 %}<span class="score-mid">{{ "%.4f"|format(g.best_iptm) }}</span>
+          {% else %}<span class="score-low">{{ "%.4f"|format(g.best_iptm) }}</span>
+          {% endif %}
+        </td>
+        <td>{{ "%.4f"|format(g.avg_iptm) }}</td>
+        <td>{{ "%.3f"|format(g.avg_plddt) }}</td>
+        <td>{{ "%.1f"|format(g.time_h) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>5.2 Designs &amp; Complex Structures</h3>
+  <p style="color:#64748b;margin-bottom:0.5rem;">Sorted by iptm (best first). Click a design on the left to view its complex and sequence.</p>
+
+  <div id="parentTab-nanobody-designs" class="tab-container VerticalTab">
+    <ul class="resp-tabs-list">
+      {% for b in nanobody.all_binders %}
+      <li>#{{ loop.index }} <small>[{{ b.gpu }}]</small> {{ b.id }}</li>
+      {% endfor %}
+    </ul>
+    <div class="resp-tabs-container">
+      {% for b in nanobody.all_binders %}
+      <div style="text-align:center;">
+        <div style="margin:0 0 0.5rem;padding:0.5rem 1rem;background:#f8fafc;border-radius:6px;font-size:15px;color:#475569;display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;justify-content:center;">
+          <span>Target: <strong style="color:#808080;">gray</strong></span>
+          <span>Nanobody: <strong style="color:#2d6e3f;">forest</strong></span>
+          <span style="font-weight:600;">|</span>
+          <span><strong>{{ b.id }}</strong> <small>[{{ b.gpu }}]</small></span>
+          <span>iptm=<strong>{{ "%.4f"|format(b.iptm) }}</strong></span>
+          <span>ptm=<strong>{{ "%.4f"|format(b.ptm) }}</strong></span>
+          <span>pLDDT=<strong>{{ "%.3f"|format(b.plddt_binder) }}</strong></span>
+          <span>mut=<strong>{{ b.mutations }}</strong></span>
+          <span>len=<strong>{{ b.seq_len }}</strong></span>
+        </div>
+        <div style="margin:0 0 0.75rem;font-size:13px;color:#64748b;word-break:break-all;font-family:monospace;background:#fafafa;padding:0.4rem 0.75rem;border-radius:4px;max-height:3.6em;overflow-y:auto;text-align:left;line-height:1.4;">
+          {{ b.seq }}
+        </div>
+        {% set img_name = "images/nanobody_" + b.gpu + "_" + b.id + ".png" %}
+        <a href="{{ img_name }}" class="img-toggle" data-fancybox="nanobody-gallery" data-caption="{{ b.id }} [{{ b.gpu }}] (iptm={{ '%.4f'|format(b.iptm) }})">
+          <img src="{{ img_name }}" alt="{{ b.id }}"
+               style="max-width:100%; max-height:500px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+
+<section id="appendix">
+  <h2 id="appendix">6. Appendix — Methods &amp; Parameters</h2>
+
+  <h3>6.1 Tools Used</h3>
+  <table>
+    <thead><tr><th>Tool</th><th>Version / Model</th><th>Purpose</th><th>Key Parameters</th></tr></thead>
+    <tbody>
+      <tr><td>Chainsaw</td><td>—</td><td>Domain boundary prediction</td><td>—</td></tr>
+      <tr><td>MVGNN</td><td>—</td><td>Hotspot residue prediction</td><td>Graph neural network, full-sequence scoring</td></tr>
+      <tr><td>GPSite</td><td>—</td><td>Binding site prediction</td><td>ProtTrans + DSSP features, 10 binding types</td></tr>
+      <tr><td>PXDesign</td><td>v0.1.0</td><td>Backbone generation (diffusion)</td><td>200 steps, piecewise_65 eta, 30 designs/round</td></tr>
+      <tr><td>ProteinMPNN</td><td>v_48_020</td><td>Sequence design</td><td>—</td></tr>
+      <tr><td>LigandMPNN</td><td>sc_v_32_002_16</td><td>Side-chain packing</td><td>—</td></tr>
+      <tr><td>ESMC (ESMFold2)</td><td>—</td><td>Gradient optimization / filtering</td><td>warm_start=120, bias=0.03, w_epitope=0.3</td></tr>
+      <tr><td>SaPPIM</td><td>—</td><td>Interface scoring</td><td>Binder IF score, interface total score</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.2 Design Parameters</h3>
+  <table>
+    <thead><tr><th>Parameter</th><th>Binder</th><th>Nanobody</th></tr></thead>
+    <tbody>
+      <tr><td>Target region</td><td>40–416 (377 aa)</td><td>140–416 (277 aa)</td></tr>
+      <tr><td>Binder length</td><td>80 aa</td><td>125 aa</td></tr>
+      <tr><td>Hotspots</td><td>F26, D27, C82</td><td>—</td></tr>
+      <tr><td>iptm threshold</td><td>&gt; 0.6</td><td>&gt; 0.6</td></tr>
+      <tr><td>Designs per GPU</td><td>30</td><td>30</td></tr>
+      <tr><td>Target per GPU</td><td>2 binders</td><td>2 nanobodies</td></tr>
+      <tr><td>GPUs used</td><td>8</td><td>8</td></tr>
+      <tr><td>Seed</td><td>42</td><td>42</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.3 Downloads</h3>
+  <ul class="download-list">
+    <li><a href="data/binders.csv" download><span class="file-icon">📄</span> binders.csv ({{ binder.total_binders }} records)</a></li>
+    <li><a href="data/binders.fasta" download><span class="file-icon">🧬</span> binders.fasta</a></li>
+    <li><a href="data/nanobodies.csv" download><span class="file-icon">📄</span> nanobodies.csv ({{ nanobody.total_binders }} records)</a></li>
+    <li><a href="data/nanobodies.fasta" download><span class="file-icon">🧬</span> nanobodies.fasta</a></li>
+    <li><a href="data/{{ protein_id }}.pdb" download><span class="file-icon">🔬</span> {{ protein_id }}.pdb</a></li>
+  </ul>
+</section>
+
+
+</div><!-- .container -->
+
+
+<button class="back-to-top" title="Back to top">↑</button>
+
+<div class="report-footer" style="margin-top:3rem;padding-top:1.5rem;border-top:1px solid #e2e8f0;color:#94a3b8;font-size:0.85rem;text-align:center;">
+  <p>Auto-Report Generator | Generated {{ date }} | Protein: {{ protein_id }} | 🤖 Generated with Claude Code</p>
+</div>
+
+
+<!-- Scripts -->
+<script src="src/js/jquery-3.3.1.min.js"></script>
+<script src="src/js/bootstrap.min.js"></script>
+<script src="src/js/jquery.dataTables.min.js"></script>
+<script src="src/js/dataTables.bootstrap.min.js"></script>
+<script src="src/js/dataTables.fixedColumns.min.js"></script>
+<script src="src/js/easyResponsiveTabs-min.js"></script>
+<script src="src/js/jquery.nicescroll-min.js"></script>
+<script src="src/js/jquery.jumpto-min.js"></script>
+<script src="src/js/fancyBox/jquery.fancybox.pack.js"></script>
+<script src="src/js/fancyBox/jquery.mousewheel-3.0.6.pack.js"></script>
+<script src="src/js/main.js"></script>
+
+</body>
+</html>

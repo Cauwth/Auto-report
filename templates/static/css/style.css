@@ -1,0 +1,114 @@
+/* ============================================================
+   Auto-Report — Layout & Navigation Styles
+   (Stripped from Regna theme — keeps only nav/header/responsive)
+   ============================================================ */
+
+/* ── Back to Top ─────────────────────────────────────────── */
+.back-to-top {
+  position: fixed;
+  display: none;
+  background: rgba(0, 0, 0, 0.2);
+  color: #fff;
+  padding: 6px 12px 9px 12px;
+  font-size: 16px;
+  border-radius: 2px;
+  right: 15px;
+  bottom: 15px;
+  transition: background 0.5s;
+  z-index: 996;
+}
+.back-to-top:focus { background: rgba(0, 0, 0, 0.2); color: #fff; outline: none; }
+.back-to-top:hover  { background: #413e66; color: #fff; }
+
+/* ── Header Fixed ────────────────────────────────────────── */
+#header.header-fixed {
+  height: 56px;
+  padding: 8px 0;
+  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.15);
+}
+
+/* ── Navigation Menu ─────────────────────────────────────── */
+.nav-menu-container { float: right; }
+
+.nav-menu, .nav-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-menu > li {
+  float: left;
+}
+
+/* ── Mobile Navigation ──────────────────────────────────── */
+#mobile-nav {
+  display: none;
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  background: #1e3a5f;
+  z-index: 998;
+  padding: 1rem;
+}
+
+#mobile-nav ul {
+  list-style: none;
+  padding: 0;
+}
+
+#mobile-nav ul li a {
+  display: block;
+  color: rgba(255,255,255,0.85);
+  padding: 0.5rem 0;
+  font-size: 1rem;
+}
+
+#mobile-nav ul li a:hover {
+  color: #fff;
+  text-decoration: none;
+}
+
+#mobile-nav .menu-has-children ul {
+  padding-left: 1rem;
+  display: none;
+}
+
+#mobile-nav .menu-has-children i {
+  float: right;
+  color: rgba(255,255,255,0.6);
+  cursor: pointer;
+  padding: 0.5rem;
+}
+
+#mobile-body-overly {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 997;
+}
+
+body.mobile-nav-active #mobile-body-overly { display: block; }
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .nav-menu-container { display: none; }
+
+  #mobile-nav-toggle {
+    display: block;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 1.5rem;
+    cursor: pointer;
+  }
+
+  .back-to-top { bottom: 15px; }
+}
+
+@media (min-width: 769px) {
+  #mobile-nav, #mobile-nav-toggle, #mobile-body-overly {
+    display: none !important;
+  }
+}
